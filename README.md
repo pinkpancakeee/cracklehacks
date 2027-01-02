@@ -42,8 +42,20 @@ The picker looks 20 years ahead with today's young trees already grown, so it do
 
 ### Graphify
 
-- **Inside the app.** `pipeline/graph.py` uses Graphify's library to build a knowledge graph of schools, libraries, zip codes, heat ratings, species, planting rules and sources. When a place opens, `app/why.js` joins that area's empty spots and tree counts onto the graph. Click a tree and the app walks the graph to answer "why this tree, here?" and "why not another species?" Every answer links to its source and keeps Graphify's tag for what was read (`EXTRACTED`) and what was worked out (`INFERRED`). Open `docs/graph.html` to explore it.
-- **For the code.** `docs/code-graph.html` is Graphify's map of this repository.
+Graphify is in the app, in the build and in how we work on the code.
+
+- **A graph of the city's rules.** `pipeline/graph.py` uses Graphify's library to build, check and group a knowledge graph of 2,637 things: schools, libraries, neighborhoods, zip codes, heat ratings, species, planting rules and their sources. The rules and species facts come from eight public documents, written up one fact per line in [`pipeline/documents`](pipeline/documents). Claude read the documents and wrote those lines, so rebuilding the graph needs no model and no key.
+- **"Why this tree, here?"** When a place opens, `app/why.js` joins that area's empty spots and tree counts onto the graph. Click a tree and the app walks from that spot to the reasons for it, or to the rule that stops another species.
+- **"Ask the graph."** `app/ask.js` matches a question to things in the graph and returns the facts, or the path that joins them. Ask "Is ginkgo OK under power lines?" and it goes from ginkgo, to large trees, to overhead wires. No model runs, so it cannot make up an answer, and it says so when the graph has nothing. `app/graphview.js` draws the graph so you can click through it.
+- **Sources and certainty.** Every fact links to its source and keeps Graphify's tag: `EXTRACTED` (read from the source) or `INFERRED` (worked out from it).
+- **From the command line.** Graphify's own tools read the same file:
+
+```
+graphify query "Which trees can take road salt?" --graph app/data/graph.json
+graphify path "Callery pear" "Parks approved species list" --graph app/data/graph.json
+```
+
+- **For the code.** `docs/code-graph.html` is Graphify's map of this repository and `docs/code-graph-report.md` is its report. `docs/graph.html` is Graphify's own view of the city graph.
 
 ## What is real and what is estimated
 
@@ -59,5 +71,6 @@ The picker looks 20 years ahead with today's young trees already grown, so it do
 - NYC Open Data: [tree points](https://data.cityofnewyork.us/d/hn5i-inap), [planting spaces](https://data.cityofnewyork.us/d/82zj-84is), [building footprints](https://data.cityofnewyork.us/d/5zhs-2jue), [centerline](https://data.cityofnewyork.us/d/inkn-q76z), [sidewalks](https://data.cityofnewyork.us/d/52n9-sdep) (checks only), [PLUTO](https://data.cityofnewyork.us/d/64uk-42ks), [heat vulnerability](https://data.cityofnewyork.us/d/4mhf-duep), [schools](https://data.cityofnewyork.us/d/a3nt-yts4), [libraries](https://data.cityofnewyork.us/d/feuq-due4), [neighborhoods](https://data.cityofnewyork.us/d/9nt8-h7nd)
 - McPherson, van Doorn and Peper (2016), [Urban Tree Database](https://doi.org/10.2737/RDS-2016-0005), public domain. Numbers transcribed by way of [kkysen/sunlight](https://github.com/kkysen/sunlight) and [OpenTreeMap](https://github.com/OpenTreeMap/otm-core).
 - [NYC Parks Tree Planting Standards 2026](https://www.nycgovparks.org/pagefiles/217/NYCP26245-Tree-Planting-Standards-04__6a63c0684bc8e.pdf), [NYC 311 on street tree planting](https://portal.311.nyc.gov/article/?kanumber=KA-01895), [Streetsblog NYC, April 2025](https://nyc.streetsblog.org/2025/04/30/arborcide-city-quietly-axes-street-tree-requests)
+- [Parks species list](https://prd2.nycgovparks.org/trees/street-tree-planting/species-list), [tree care](https://www.nycgovparks.org/trees/tree-care/water), [tree maintenance](https://www.nycgovparks.org/trees/tree-care/maintenance), [planting process](https://www.nycgovparks.org/trees/street-tree-planting/steps)
 - [US EPA, Trees and Vegetation](https://www.epa.gov/sites/default/files/2017-05/documents/reducing_urban_heat_islands_ch_2.pdf); Santamour, [Trees for Urban Planting](https://www.agroforestry.org/the-overstory/144-overstory-126-trees-for-urban-planting-diversity-uniformity-and-common-sense)
 - Built with [three.js](https://threejs.org) (MIT, in `app/vendor`), [Graphify](https://github.com/Graphify-Labs/graphify), the Overpass font, and Claude Code.

@@ -68,7 +68,14 @@
       <label for="whyNot">Why not another tree here?</label>
       <select id="whyNot"></select>
       <ul id="notFacts"></ul>
+      <button id="seeTree">See this tree in the graph</button>
       <p class="note">Answered from a knowledge graph built with Graphify. Every line links to its source.</p>
+    </section>
+
+    <section>
+      <h2>Ask about street trees</h2>
+      <p>Rules, species, care and who gets trees first. Answers come from a graph of public documents, with sources.</p>
+      <button id="openGraph">Ask the graph</button>
     </section>
 
     <section id="ask">
@@ -92,6 +99,19 @@
     <div><canvas id="city" aria-hidden="true"></canvas><p id="dotName" class="note">Point at a dot to see its name.</p>
       <p class="note">Each dot is a school or library. Blue is the least heat-vulnerable and red is the most, from the city's own index.</p></div>
     <div><label for="find">School, library, neighborhood or zip</label><input id="find" type="search" autocomplete="off" placeholder="Try Harlem, 11212 or P.S. 9"><p id="reach" class="note"></p><p id="foundNote"></p><ul id="found"></ul></div>
+  </div>
+</dialog>
+
+<dialog id="graph" aria-labelledby="graphTitle">
+  <div class="bar"><h2 id="graphTitle">Ask the graph</h2><button id="closeGraph">Close</button></div>
+  <div class="pick">
+    <div id="askBox">
+      <form id="askForm"><label for="question">Your question</label><div class="askrow"><input id="question" type="search" autocomplete="off" placeholder="Can I plant my own tree?"><button class="go">Ask</button></div></form>
+      <div id="tries"></div>
+      <div id="answer" aria-live="polite"><p id="lead"></p><p id="route" hidden></p><ul id="answers"></ul></div>
+    </div>
+    <div><canvas id="net" aria-hidden="true"></canvas><p id="netKey"></p>
+      <p class="note">Click a dot to read what connects to it. Drag to move, scroll to zoom. Built with Graphify. Claude read each document into short facts, and answers are picked from those facts, never written on the spot.</p></div>
   </div>
 </dialog>
 

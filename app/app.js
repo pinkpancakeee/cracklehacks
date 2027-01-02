@@ -3,6 +3,7 @@ import { OrbitControls } from "./vendor/OrbitControls.js";
 import { loadArea } from "./city.js";
 import { Why, speciesNode, BOROUGHS } from "./why.js";
 import { setupPlaces, isLive } from "./places.js";
+import { setupGraph } from "./graphview.js";
 import { Shade, PALETTE, BASE_YEAR, sunAt, edt, randomHours } from "./engine.js";
 
 const $ = id => document.getElementById(id);
@@ -415,6 +416,8 @@ async function moveTo(x, y) {
 }
 const showPlaces = setupPlaces(places, () => state.place, open);
 $("change").onclick = showPlaces;
+const graphView = setupGraph({ why, factItem, speciesNode, planted: () => state.planted, place: () => state.place });
+$("openGraph").onclick = () => graphView.open(); $("seeTree").onclick = () => graphView.tree(state.pick);
 
 // dragging the green pin
 const groundAt = (cx, cy) => { const r = $("view").getBoundingClientRect(); ptr.set((cx - r.left) / r.width * 2 - 1, 1 - (cy - r.top) / r.height * 2); ray.setFromCamera(ptr, camera); return ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), 0), new T.Vector3()); };

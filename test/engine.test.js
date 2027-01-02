@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { Shade, Allometry, PALETTE, sunAt, edt, EYE, THROUGH, PLANT_CM, randomHours } from "../app/engine.js";
 import { Why, speciesNode } from "../app/why.js";
+import { Ask } from "../app/ask.js";
 
 const read = f => JSON.parse(fs.readFileSync(new URL("../app/data/" + f, import.meta.url)));
 const scene = read("areas/sK109.json"), allometry = read("allometry.json"), shade = new Shade(scene, allometry), { lat, lon } = scene.area, deg = 180 / Math.PI;
@@ -79,4 +80,15 @@ test("every planted tree and species has a sourced answer in the Graphify graph"
   }
   for (const p of PALETTE) assert.ok(why.forSpecies(speciesNode(p.latin)).links.length, p.latin);
   assert.equal(why.forSpecies(speciesNode("Pyrus calleryana")).allowed, false);
+});
+
+test("questions get the right facts, a joined-up path, or an honest no", () => {
+  const why = new Why(read("graph.json")); why.join(shade); const ask = new Ask(why), say = (q, here) => { const a = ask.answer(q, here); return { ...a, text: a.facts.map(l => l.fact).join(" "), way: ask.stops(a.path).map(id => ask.label(id)).join(" > ") }; };
+  for (const [q, want] of [["How far from a stop sign?", /30 ft from a stop sign/], ["Can I request a tree?", /no longer takes requests/], ["Why not a Callery pear?", /not on the Parks/], ["when should i water", /15 to 20 gallons/], ["Is dog pee bad for trees?", /dog waste/], ["Who picks the species?", /Foresters pick/]]) { const a = say(q); assert.match(a.text, want, q); assert.ok(a.facts.length <= 8); }
+  assert.match(say("Which trees can take road salt?").text, /ginkgo.*honeylocust.*red oak.*linden/);
+  assert.equal(say("Is ginkgo ok under power lines?").way, "Ginkgo > Large trees > Overhead wires");
+  assert.match(say("When will trees come here?", ["place_sK109"]).way, /^P\.S\. 109 > Zip code 11203 > Heat vulnerability 5 of 5 > Most/);
+  assert.match(say("Does willow oak handle salt?").lead, /nothing that links Willow oak/);
+  assert.equal(say("Who won the world cup?").facts.length, 0);
+  for (const l of ask.links) assert.ok(l.fact && l.source_url.startsWith("https://"), l.fact);
 });

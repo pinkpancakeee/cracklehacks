@@ -8,7 +8,8 @@ export const BOROUGHS = ["", "Manhattan", "Bronx", "Brooklyn", "Queens", "Staten
 export class Why {
   constructor(graph) {
     this.graph = graph; this.nodes = new Map(graph.nodes.map(n => [n.id, n]));
-    this.base = new Map(); for (const l of graph.links) this.push(this.base, l);
+    const url = new Map(graph.nodes.filter(n => n.kind === "source").map(n => [n.label, n.source_url]));
+    this.base = new Map(); for (const l of graph.links) this.push(this.base, Object.assign(l, { source_url: url.get(l.source_file) }));
     this.local = new Map();
     this.species = graph.nodes.filter(n => n.kind === "species").map(n => ({ id: n.id, label: n.label, latin: this.base.get(n.id).map(l => LATIN.exec(l.fact)?.[1]).find(Boolean) })).sort((a, b) => a.label.localeCompare(b.label));
   }
