@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shade Debt</title>
+<meta name="claude:search" content="Shade Debt is a 3D shadow map of the streets around P.S. 109 in East Flatbush, Brooklyn. Drag the sun through a summer day, see which walks to school are in full sun, plant trees in empty spots from city records, and jump 20 years ahead to watch them grow. Includes a planting proposal and a source-linked reason for every tree. Bright daytime city model with red and blue sidewalks.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800;900&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <section id="stage" aria-label="3D map of the streets around the school">
+    <canvas id="view"></canvas>
+    <div id="labels"></div>
+    <p id="loading">Loading 5,820 buildings and 1,825 trees…</p>
+    <div id="key"><span class="hot"></span>Full sun <span class="cool"></span>Shade <small>Wider lines carry more walkers</small></div>
+    <div id="hud" hidden>
+      <div><b id="hudState">In full sun</b><span id="hudTime"></span></div>
+      <button id="stopWalk">Stop walking</button>
+    </div>
+    <div id="sunbar">
+      <button id="play" aria-label="Play the day">Play day</button>
+      <label for="hour" id="clock">3:00 PM</label>
+      <input id="hour" type="range" min="7" max="18.5" step="0.25" value="15" aria-label="Time of day">
+      <select id="date" aria-label="Date"><option value="6-15">Mid June</option><option value="9-10">Early September</option></select>
+    </div>
+  </section>
+
+  <aside>
+    <header><h1>Shade Debt</h1><p>P.S. 109, East Flatbush, Brooklyn</p></header>
+
+    <section id="finding">
+      <p class="big"><strong id="share">–</strong> <span id="shareText">of the walk home is in full sun</span></p>
+      <div id="bars"></div>
+      <p class="note" id="debt"></p>
+    </section>
+
+    <section>
+      <h2>Plant trees</h2>
+      <p>Each one goes in a spot the city already lists as empty. The app picks the spots that shade the most walkers at the time you set.</p>
+      <div class="seg" id="counts" role="group" aria-label="How many trees"><button data-n="10">10</button><button data-n="25" aria-pressed="true">25</button><button data-n="50">50</button></div>
+      <button id="plant" class="main">Plant 25 trees</button>
+      <p class="note" id="versus" hidden></p>
+    </section>
+
+    <section>
+      <h2><label for="years">Years from now: <span id="yearText">today</span></label></h2>
+      <input id="years" type="range" min="0" max="20" step="1" value="0">
+      <p class="note">Trees already in the ground grow too. Many were planted recently.</p>
+    </section>
+
+    <section id="walkBox">
+      <h2>One walk home</h2>
+      <p id="walkText"></p>
+      <button id="walk">Walk it at street level</button>
+      <p class="note">Click any house on the map to see its walk.</p>
+    </section>
+
+    <section id="why" hidden>
+      <h2 id="whyTitle"></h2>
+      <p id="whyLead"></p>
+      <ul id="facts"></ul>
+      <label for="whyNot">Why not another tree here?</label>
+      <select id="whyNot"></select>
+      <ul id="notFacts"></ul>
+      <p class="note">Answered from a knowledge graph built with Graphify. Every line links to its source.</p>
+    </section>
+
+    <section id="ask">
+      <button id="proposal" disabled>Write the city proposal</button>
+      <p class="note" id="proposalNote">Plant some trees first.</p>
+    </section>
+
+    <details>
+      <summary>How it works, and what is a guess</summary>
+      <p><b>From the city's records:</b> building outlines and heights, every living street tree with its species and trunk size, and the empty planting spots.</p>
+      <p><b>Calculated:</b> the sun's position, every building and tree shadow on the sidewalk, and the shortest sidewalk route from each home to the school.</p>
+      <p><b>Estimated:</b> tree height and crown width come from USDA equations measured on Queens street trees. A leafy crown is assumed to block 80% of the sun. Every planted tree is assumed to survive.</p>
+      <p><b>Not known:</b> how many children walk, or from which homes. We count one walk for every home within 600 metres. Overhead wires, driveways and buried pipes are not checked, so a Parks forester has to confirm each spot. The ground is treated as flat.</p>
+    </details>
+  </aside>
+</main>
+
+<dialog id="sheet" aria-labelledby="sheetTitle">
+  <div class="bar"><button id="save">Download</button><button id="copy">Copy text</button><button id="close">Close</button><span id="said" role="status"></span></div>
+  <article id="paper"></article>
+</dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>

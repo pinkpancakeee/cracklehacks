@@ -1,0 +1,1 @@
+{"type":"module","private":true,"name":"shade-debt","scripts":{"test":"node --test test/engine.test.js"}}

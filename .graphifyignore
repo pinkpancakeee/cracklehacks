@@ -1,0 +1,5 @@
+app/vendor/
+app/data/
+raw/
+docs/
+package.json
