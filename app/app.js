@@ -35,7 +35,7 @@ world.add(sky, sunLight, sunLight.target);
 
 const ground = new T.Mesh(new T.CircleGeometry(2600, 64).rotateX(-Math.PI / 2), new T.MeshLambertMaterial({ color: "#cfd2cc" }));
 ground.receiveShadow = true; world.add(ground);
-let anim = null, flight = null, ribbon, oldTrees, newTrees = null, paint;
+let anim = null, flight = null, ribbon, oldTrees, newTrees = null, houses, paint, goal = -1;      // goal: the building people are walking to
 const ring = new T.Mesh(new T.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: "#ffb800", transparent: true })); ring.visible = false; world.add(ring);
 
 /** Clear the old area and build the new one. */
@@ -56,7 +56,7 @@ function addStreets() {
   const m = new T.Mesh(g, new T.MeshLambertMaterial({ color: "#a3a9b4", side: T.DoubleSide })); m.receiveShadow = true; town.add(m);
 }
 function addBuildings() {
-  const pos = [], col = [], plain = new T.Color("#f4f3ef"), brick = new T.Color("#e9ddd3"), gold = new T.Color("#ffc629"), spans = [];
+  const pos = [], col = [], plain = new T.Color("#f4f3ef"), brick = new T.Color("#e9ddd3"), green = new T.Color("#008a5e"), gold = new T.Color("#ffc629"), spans = [];
   for (const [h, , p] of scene.buildings) {
     const H = h / 10, from = col.length, pts = []; for (let i = 0; i < p.length; i += 2) pts.push(new T.Vector2(p[i] / 10, p[i + 1] / 10));
     if (T.ShapeUtils.isClockWise(pts)) pts.reverse();
@@ -68,10 +68,11 @@ function addBuildings() {
   }
   const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new T.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
   const m = new T.Mesh(g, new T.MeshLambertMaterial({ vertexColors: true })); m.castShadow = m.receiveShadow = true; town.add(m);
-  let last = -1;
-  paint = i => {                                // colour the destination's building gold
+  houses = { mesh: m, at: face => spans.findIndex(([, to]) => face.a * 3 < to) };
+  let last = [];
+  paint = picked => {                           // the destination is green, and the building someone picked is yellow
     const a = g.attributes.color, fill = (k, c) => { for (let q = spans[k][0]; q < spans[k][1]; q += 3) a.array.set([c.r, c.g, c.b], q); };
-    if (last >= 0) fill(last, spans[last][2]); if (i >= 0) fill(i, gold); last = i; a.needsUpdate = true;
+    for (const i of last) fill(i, spans[i][2]); last = [goal, picked].filter(i => i >= 0); if (goal >= 0) fill(goal, green); if (picked >= 0) fill(picked, gold); a.needsUpdate = true;
   };
 }
 /** The building at a point, or the nearest one within 40 m. -1 if there is none. */
@@ -173,7 +174,7 @@ const shortName = () => { const n = state.place.name, m = /^([A-Z]\.?[A-Z]\.?S?\
 /** A place's name inside a sentence: a pin dropped on the map has no proper name. */
 const said = name => name.replace(/^Spot by/, "the spot by").replace(/^Your spot/, "your spot");
 function showWalk() {
-  if (!state.home) { $("walkText").textContent = "No homes are close enough to walk here."; $("walk").disabled = true; return; }
+  if (!state.home) { $("walkText").textContent = state.building >= 0 ? state.building === goal ? "This is where people are walking to. Click another building to see the walk from there." : Math.hypot(middle(state.building)[0] - shade.dest.x, middle(state.building)[1] - shade.dest.y) < shade.radius ? "The city's records show no homes in that building, so there is no walk to show." : `That building is more than ${Math.round(shade.radius)} m away, so its walk is not counted.` : "No homes are close enough to walk here."; $("walk").disabled = true; return; }
   const h = state.home, w = shade.walk(h, exposure); $("walk").disabled = !!state.walking || h.pts.length < 4;   // right beside the school there is nothing to walk
   $("walkText").textContent = `${h.addr}: ${Math.round(w.minutes)} minutes, ${w.sunMinutes < 1 ? "under 1" : Math.round(w.sunMinutes)} in full sun.`;
 }
@@ -249,9 +250,9 @@ let destTop = 12, homeTop = 12; const destSpot = () => [shade.dest.x, destTop, -
 const pins = [[destPin, destSpot], [homePin, () => state.home && [state.home.x, homeTop, -state.home.y]]];
 $("labels").append(...pins.map(p => p[0]));
 const path = new T.Line(new T.BufferGeometry(), new T.LineBasicMaterial({ color: "#10204a", depthTest: false })); path.renderOrder = 5; world.add(path);
-function choose(home) {
-  state.home = home || null; homePin.hidden = !home; path.visible = !!home; if (!home) return;
-  homePin.textContent = home.addr; homeTop = roof(buildingAt(home.x, home.y)) + 4;
+function choose(home, building = home ? buildingAt(home.x, home.y) : -1) {
+  state.home = home || null; state.building = building; paint(building); $("goHere").hidden = building < 0 || building === goal; homePin.hidden = !home; path.visible = !!home; if (!home) return;
+  homePin.textContent = home.addr; homeTop = roof(building) + 4;
   path.geometry.dispose(); path.geometry = new T.BufferGeometry().setFromPoints([new T.Vector3(home.x, 0.9, -home.y), ...home.pts.map(k => new T.Vector3(shade.X[k], 0.9, -shade.Y[k])), new T.Vector3(shade.dest.x, 0.9, -shade.dest.y)]);
 }
 function flyTo(x, y, dist) {
@@ -285,8 +286,7 @@ function topMap(size = 1400) {
   const c = el("canvas"); c.width = size; c.height = size * 0.62; const g = c.getContext("2d"), R = Math.max(150, ...state.planted.map(t => Math.max(Math.abs(t.x - shade.dest.x), Math.abs(t.y - shade.dest.y) / 0.62))) + 50, s = size / 2 / R;
   const X = x => size / 2 + (x - shade.dest.x) * s, Y = y => c.height / 2 - (y - shade.dest.y) * s;
   g.fillStyle = "#eef2fb"; g.fillRect(0, 0, c.width, c.height);
-  const goal = buildingAt(shade.dest.x, shade.dest.y, state.place.bin);
-  for (const [b, [, , p]] of scene.buildings.entries()) { g.fillStyle = b === goal ? "#ffc629" : "#cdd5e6"; g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(X(p[i] / 10), Y(p[i + 1] / 10)); g.fill(); }
+  for (const [b, [, , p]] of scene.buildings.entries()) { g.fillStyle = b === goal ? "#008a5e" : "#cdd5e6"; g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(X(p[i] / 10), Y(p[i + 1] / 10)); g.fill(); }
   const e = shade.exposure(sunFor(state.plantedFor.hour), HORIZON, state.planted), most = shade.weight.reduce((a, b) => Math.max(a, b), 1);
   for (let k = 0; k < shade.N; k++) { const w = shade.weight[k]; if (!w) continue; g.fillStyle = e[k] > 0.5 ? "#e8351a" : "#1d5fd1"; g.beginPath(); g.arc(X(shade.X[k]), Y(shade.Y[k]), s * (1.6 + 2.4 * Math.sqrt(w / most)), 0, 7); g.fill(); }
   g.textAlign = "center"; g.textBaseline = "middle"; g.font = "800 20px Overpass, Arial";
@@ -306,7 +306,7 @@ function proposal() {
   P.replaceChildren(h1,
     el("p", `To: ${new Intl.ListFormat("en-US").format(["NYC Parks Forestry", ...boards.map(b => `${BOROUGHS[Math.floor(b / 100)]} Community Board ${b % 100}`)])}`),
     el("p", `${heat >= 4 ? `The city has funded a tree in every viable spot in the most heat-vulnerable areas by the end of 2027, and it rates zip code ${place.zip} ${heat} out of 5 for heat vulnerability. We ask that these ${n} spots come first.` : `Parks plants street trees neighborhood by neighborhood, most heat-vulnerable first.${heat ? ` The city rates zip code ${place.zip} ${heat} out of 5.` : ""} When our turn comes, we ask that these ${n} spots go first.`} Parks already lists each one as an empty planting space, and together they shade the busiest walking routes ${trip} at ${when}.`),
-    nums, img, el("p", `Modeled sidewalks in ${BASE_YEAR + HORIZON} with these trees grown. Blue is shade, red is full sun, yellow is ${at}.`, "note"),
+    nums, img, el("p", `Modeled sidewalks in ${BASE_YEAR + HORIZON} with these trees grown. Blue is shade, red is full sun, and the green building is ${at}. Numbers mark the new trees.`, "note"),
     el("h2", "The spots, in order"), wrap,
     el("h2", "How we chose them"),
     el("p", `We modeled the shadows of ${scene.buildings.length.toLocaleString("en-US")} buildings and ${scene.trees.length.toLocaleString("en-US")} living trees from NYC Open Data, then traced the shortest sidewalk route from ${shade.units.toLocaleString("en-US")} nearby homes to ${at}. We tested all ${scene.spaces.length} empty spots and kept the ones that remove the most sun from those walks once grown. Suggested species are on the Parks 2026 approved list, and none goes over 10% of local trees.`),
@@ -344,15 +344,17 @@ $("unplant").onclick = () => { clearTrees(); update(); };
 $("unplantOne").onclick = () => { if (state.pick) removeTree(state.pick); };
 $("plant").onclick = () => { stopWalk(); plant(state.count); };
 $("walk").onclick = startWalk; $("stopWalk").onclick = stopWalk; addEventListener("keydown", e => e.key === "Escape" && stopWalk());
+const middle = i => { const p = scene.buildings[i][2]; let x = 0, y = 0; for (let k = 0; k < p.length; k += 2) { x += p[k]; y += p[k + 1]; } return [x / p.length / 5, y / p.length / 5]; };
+$("goHere").onclick = () => { if (state.building >= 0) moveTo(...middle(state.building)); };
 const ray = new T.Raycaster(), ptr = new T.Vector2(); let down = null;
 $("view").addEventListener("pointerdown", e => down = [e.clientX, e.clientY]);
 $("view").addEventListener("pointerup", e => {
   if (!down || state.walking || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
   const r = $("view").getBoundingClientRect(); ptr.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2); ray.setFromCamera(ptr, camera);
   if (newTrees) { const hit = ray.intersectObject(newTrees.crowns)[0]; if (hit) { pick(newTrees.list[hit.instanceId], false); $("why").scrollIntoView({ block: "nearest", behavior: still ? "auto" : "smooth" }); return; } }
-  const p = ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), -4), new T.Vector3()); if (!p) return;
-  let best = null, bd = 30; for (const h of shade.homes) { const d = Math.hypot(h.x - p.x, h.y + p.z); if (d < bd) { bd = d; best = h; } }
-  if (best) { choose(best); showWalk(); dirty = true; }
+  const hit = ray.intersectObject(houses.mesh)[0]; if (!hit) return;
+  const i = houses.at(hit.face), [x, y] = middle(i), close = shade.homes.map(h => [Math.hypot(h.x - x, h.y - y), h]).filter(([d]) => d < 90).sort((a, b) => a[0] - b[0]);
+  choose(i === goal ? null : (close.find(([, h]) => buildingAt(h.x, h.y) === i) || close.find(([d]) => d < 15))?.[1], i); showWalk(); dirty = true;
 });
 
 // ---------- loop ----------
@@ -396,7 +398,7 @@ async function open(place, recenter = true) {
 }
 /** Refresh everything that depends on where people are walking to. */
 function arrive(bin) {
-  const d = shade.dest, i = buildingAt(d.x, d.y, bin); paint(i); destTop = roof(i) + 6; paintRibbon(); why.join(shade);
+  const d = shade.dest; goal = buildingAt(d.x, d.y, bin); destTop = roof(goal) + 6; paintRibbon(); why.join(shade);
   destPin.textContent = shortName(); $("placeName").textContent = state.place.name; $("placeWhere").textContent = [state.place.hood, state.place.borough].filter(Boolean).join(", ");
   // start on the walk of at least six minutes that 25 new trees would help most, so the change is easy to see
   const sun = sunFor(15), before = shade.exposure(sun, HORIZON), after = shade.exposure(sun, HORIZON, shade.plant(25, { suns: [sun], years: HORIZON, palette: PALETTE }));
@@ -442,6 +444,7 @@ async function boot(saved = {}) {
   if (saved.trees) plant(saved.trees, false);
   state.years = saved.years || 0; $("years").value = state.years;
   update(); $("loading").remove(); requestAnimationFrame(frame);
+  if (!saved.place) showPlaces();
 }
 window.claude?.hot?.snapshot?.(() => ({ place: state.place, hour: state.hour, date: state.date, years: state.years, trees: state.planted.length, home: state.home?.addr }));
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot();

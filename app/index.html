@@ -16,7 +16,7 @@
     <p id="loading">Loading the map…</p>
     <div id="busy" role="status" hidden><p id="busyText"></p></div>
     <p id="toast" role="alert" hidden></p>
-    <div id="key"><span class="hot"></span>Full sun <span class="cool"></span>Shade <small>Wider lines carry more walkers</small></div>
+    <div id="key"><span class="hot"></span>Full sun <span class="cool"></span>Shade <small>Wider lines carry more walkers</small><small><i class="to"></i>Where people walk to</small><small><i class="picked"></i>The building you picked</small></div>
     <div id="hud" hidden>
       <div><b id="hudState">In full sun</b><span id="hudTime"></span></div>
       <button id="stopWalk">Stop walking</button>
@@ -57,7 +57,8 @@
       <h2>One walk home</h2>
       <p id="walkText"></p>
       <button id="walk">Walk it at street level</button>
-      <p class="note">Click any house to see its walk. Drag the green pin to measure walks to somewhere else.</p>
+      <button id="goHere" hidden>Measure walks to this building instead</button>
+      <p class="note">Click any building to turn it yellow and see its walk. You can also drag the green pin.</p>
     </section>
 
     <section id="why" hidden>
@@ -94,7 +95,7 @@
 </main>
 
 <dialog id="places" aria-labelledby="placesTitle">
-  <div class="bar"><h2 id="placesTitle">Where are people walking to?</h2><button id="closePlaces">Close</button></div>
+  <div class="bar"><h2 id="placesTitle">Pick a place anywhere in New York City</h2><button id="closePlaces">Close</button></div>
   <div class="pick">
     <div><canvas id="city" aria-hidden="true"></canvas><p id="dotName" class="note">Point at a dot to see its name.</p>
       <p class="note">Each dot is a school or library. Blue is the least heat-vulnerable and red is the most, from the city's own index.</p></div>

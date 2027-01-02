@@ -1,17 +1,17 @@
 # Graph Report - cracklehacks  (2027-01-02)
 
 ## Corpus Check
-- 21 files · ~21,999 words
+- 21 files · ~22,265 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 2 file(s) not represented in the graph (top: (none) 2)
+- Unclassified: 3 file(s) not represented in the graph (top: (none) 3)
 
 ## Summary
-- 232 nodes · 435 edges · 23 communities (13 shown, 10 thin omitted)
+- 233 nodes · 436 edges · 23 communities (13 shown, 10 thin omitted)
 - Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 26 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `1dfcc892`
+- Built from commit: `a3a79dba`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -21,15 +21,15 @@
 - engine.test.js
 - Shade
 - buildTown
-- el
-- Shade Debt
 - update
+- Shade Debt
+- pick
 - Ask
 - city.js
 - prebuild.mjs
 - open
 - Why
-- stopWalk
+- boot
 - documents/README.md
 
 ## God Nodes (most connected - your core abstractions)
@@ -63,31 +63,31 @@
 
 ### Community 0 - "app.js"
 Cohesion: 0.06
-Nodes (27): camera, COLS, COOL, destPin, dummy, FAINT_COOL, FAINT_HOT, graphView (+19 more)
+Nodes (26): camera, COLS, COOL, destPin, dummy, FAINT_COOL, FAINT_HOT, graphView (+18 more)
 
 ### Community 2 - "engine.test.js"
-Cohesion: 0.11
-Nodes (20): shade(), showTrees(), sunFor(), HOME_RADIUS, REACH, Allometry, BASE_YEAR, edt() (+12 more)
+Cohesion: 0.13
+Nodes (14): HOME_RADIUS, REACH, Allometry, BASE_YEAR, evalEq(), EYE, PALETTE, PLANT_CM (+6 more)
 
 ### Community 3 - "Shade"
 Cohesion: 0.16
 Nodes (3): along(), Grid, Shade
 
 ### Community 4 - "buildTown"
-Cohesion: 0.40
-Nodes (5): addBuildings(), addRibbon(), addStreets(), buildTown(), forest()
+Cohesion: 0.25
+Nodes (8): addBuildings(), addRibbon(), addStreets(), buildTown(), forest(), shade(), showTrees(), randomHours()
 
-### Community 5 - "el"
-Cohesion: 0.33
-Nodes (7): addStreetNames(), clock(), el(), pct(), proposal(), said(), topMap()
+### Community 5 - "update"
+Cohesion: 0.24
+Nodes (14): addStreetNames(), clock(), el(), grow(), pct(), plant(), proposal(), said() (+6 more)
 
 ### Community 6 - "Shade Debt"
 Cohesion: 0.29
 Nodes (6): Graphify, How it works, Run it, Shade Debt, Sources, What is real and what is estimated
 
-### Community 7 - "update"
-Cohesion: 0.26
-Nodes (12): boot(), clearTrees(), factItem(), flyTo(), frame(), grow(), pick(), plant() (+4 more)
+### Community 7 - "pick"
+Cohesion: 0.40
+Nodes (5): clearTrees(), factItem(), flyTo(), pick(), removeTree()
 
 ### Community 8 - "Ask"
 Cohesion: 0.12
@@ -102,16 +102,16 @@ Cohesion: 0.19
 Nodes (11): add(), areas, BORO, clean(), DATA, heat, hood(), inside() (+3 more)
 
 ### Community 11 - "open"
-Cohesion: 0.23
+Cohesion: 0.21
 Nodes (12): arrive(), buildingAt(), busy(), choose(), grab(), moveTo(), open(), paintRibbon() (+4 more)
 
 ### Community 12 - "Why"
 Cohesion: 0.26
 Nodes (4): BOROUGHS, speciesNode(), SRC, Why
 
-### Community 13 - "stopWalk"
-Cohesion: 0.50
-Nodes (4): showWalk(), startWalk(), stepWalk(), stopWalk()
+### Community 13 - "boot"
+Cohesion: 0.22
+Nodes (9): boot(), frame(), middle(), resize(), showPlaces, showWalk(), startWalk(), stepWalk() (+1 more)
 
 ## Knowledge Gaps
 - **10 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
@@ -124,11 +124,11 @@ _Questions this graph is uniquely positioned to answer:_
 - **Are the 2 inferred relationships involving `setupGraph()` (e.g. with `.about()` and `.answer()`) actually correct?**
   _`setupGraph()` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **Should `app.js` be split into smaller, more focused modules?**
-  _Cohesion score 0.06060606060606061 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.0625 - nodes in this community are weakly interconnected._
 - **Why does `setupGraph()` connect `Ask` to `app.js`?**
   _High betweenness centrality (0.069) - this node is a cross-community bridge._
 - **Should `engine.test.js` be split into smaller, more focused modules?**
-  _Cohesion score 0.1111111111111111 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.13333333333333333 - nodes in this community are weakly interconnected._
 - **Why does `Why` connect `Why` to `app.js`, `engine.test.js`?**
   _High betweenness centrality (0.046) - this node is a cross-community bridge._
 - **Should `Ask` be split into smaller, more focused modules?**

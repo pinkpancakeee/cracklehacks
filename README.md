@@ -15,7 +15,7 @@ npm test                               # Node 22 or newer, nothing to install
 
 The app opens about 700 metres around one place at a time. It gets that area in one of two ways:
 
-- **Live.** The browser reads NYC Open Data directly, with no key and no server of ours. Any address works. This needs a host that lets the page reach `data.cityofnewyork.us`, such as your own computer or GitHub Pages.
+- **Live.** The browser reads NYC Open Data directly, with no key and no server of ours. Any address works. This needs a host that lets the page reach `data.cityofnewyork.us`, such as your own computer or GitHub Pages. `index.html` and `.nojekyll` in this folder are there for GitHub Pages, which serves the `main` branch as it is.
 - **Ready-made.** 30 schools, six in each borough, are saved in `app/data/areas`, so they open anywhere, even where outside requests are blocked.
 
 Rebuild the saved data:
