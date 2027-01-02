@@ -1,17 +1,17 @@
 # Graph Report - cracklehacks  (2027-01-02)
 
 ## Corpus Check
-- 10 files · ~12,370 words
+- 10 files · ~12,385 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 2 file(s) not represented in the graph (top: (none) 2)
 
 ## Summary
-- 144 nodes · 231 edges · 9 communities
+- 144 nodes · 232 edges · 8 communities
 - Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 12 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `156aa1cb`
+- Built from commit: `8ec64031`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -20,11 +20,10 @@
 - build.py
 - engine.test.js
 - Shade
-- update
+- plant
 - el
 - Shade Debt
 - boot
-- pick
 
 ## God Nodes (most connected - your core abstractions)
 1. `Shade` - 16 edges
@@ -49,7 +48,7 @@
 ## Import Cycles
 - None detected.
 
-## Communities (9 total, 0 thin omitted)
+## Communities (8 total, 0 thin omitted)
 
 ### Community 0 - "app.js"
 Cohesion: 0.06
@@ -67,9 +66,9 @@ Nodes (14): sunFor(), Allometry, BASE_YEAR, edt(), evalEq(), EYE, PALETTE, PLANT
 Cohesion: 0.16
 Nodes (3): along(), Grid, Shade
 
-### Community 4 - "update"
-Cohesion: 0.32
-Nodes (8): clearTrees(), forest(), grow(), plant(), showWalk(), sizeForest(), update(), randomHours()
+### Community 4 - "plant"
+Cohesion: 0.25
+Nodes (8): clearTrees(), flyTo(), forest(), pick(), plant(), reasons(), speciesNode(), randomHours()
 
 ### Community 5 - "el"
 Cohesion: 0.33
@@ -80,12 +79,8 @@ Cohesion: 0.29
 Nodes (6): Graphify, How it works, Run it, Shade Debt, Sources, What is real and what is estimated
 
 ### Community 7 - "boot"
-Cohesion: 0.33
-Nodes (6): boot(), choose(), frame(), resize(), stepWalk(), stopWalk()
-
-### Community 8 - "pick"
-Cohesion: 0.50
-Nodes (4): flyTo(), pick(), reasons(), speciesNode()
+Cohesion: 0.27
+Nodes (10): boot(), choose(), frame(), grow(), resize(), showWalk(), sizeForest(), stepWalk() (+2 more)
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_

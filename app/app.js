@@ -22,8 +22,8 @@ const camera = new T.PerspectiveCamera(42, 1, 0.5, 4000); camera.position.set(-1
 const orbit = new OrbitControls(camera, $("view"));
 Object.assign(orbit, { enableDamping: !still, maxPolarAngle: 1.45, minDistance: 30, maxDistance: 1300 }); orbit.target.set(0, 0, 20);
 const sky = new T.HemisphereLight("#a9c8ff", "#8f9bbd", 1.5), sunLight = new T.DirectionalLight("#fff0d2", 3.2);
-sunLight.castShadow = true; const big = renderer.capabilities.maxTextureSize >= 8192 && innerWidth > 820 ? 8192 : 4096;
-sunLight.shadow.mapSize.set(big, big); Object.assign(sunLight.shadow.camera, { left: -780, right: 780, top: 780, bottom: -780, near: 10, far: 3000 });
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(4096, 4096); Object.assign(sunLight.shadow.camera, { left: -780, right: 780, top: 780, bottom: -780, near: 10, far: 3000 });
 sunLight.shadow.bias = -0.0006; sunLight.shadow.normalBias = 0.25;
 world.add(sky, sunLight, sunLight.target);
 
@@ -135,7 +135,7 @@ function update(trees = true) {
   showWalk(); dirty = true;
 }
 function showWalk() {
-  const h = state.home, w = shade.walk(h, exposure);
+  const h = state.home, w = shade.walk(h, exposure); $("walk").disabled = !!state.walking || h.pts.length < 4;   // right beside the school there is nothing to walk
   $("walkText").textContent = `${h.addr}: ${Math.round(w.minutes)} minutes, ${w.sunMinutes < 1 ? "under 1" : Math.round(w.sunMinutes)} in full sun.`;
 }
 
@@ -218,7 +218,7 @@ function flyTo(x, y, dist) {
   const to = new T.Vector3(x, 0, -y), dir = camera.position.clone().sub(orbit.target).normalize(), cam = to.clone().addScaledVector(dir, dist);
   if (still) { orbit.target.copy(to); camera.position.copy(cam); dirty = true; return; }
   const a = orbit.target.clone(), b = camera.position.clone(), t0 = performance.now();
-  flight = t => { let u = Math.min(1, (t - t0) / 900); u = u * u * (3 - 2 * u); orbit.target.lerpVectors(a, to, u); camera.position.lerpVectors(b, cam, u); dirty = true; if (u >= 1) flight = null; };
+  flight = t => { let u = Math.max(0, Math.min(1, (t - t0) / 900)); u = u * u * (3 - 2 * u); orbit.target.lerpVectors(a, to, u); camera.position.lerpVectors(b, cam, u); dirty = true; if (u >= 1) flight = null; };
 }
 function startWalk() {
   const ks = state.home.pts.slice(); if (state.hour >= 12) ks.reverse();
@@ -229,10 +229,10 @@ function startWalk() {
 }
 function stopWalk() {
   const w = state.walking; if (!w) return; camera.position.copy(w.back[0]); orbit.target.copy(w.back[1]); camera.fov = 42; camera.updateProjectionMatrix();
-  state.walking = null; orbit.enabled = true; path.visible = true; $("hud").hidden = true; $("key").hidden = false; $("labels").hidden = false; $("walk").disabled = false; dirty = true;
+  state.walking = null; orbit.enabled = true; path.visible = true; $("hud").hidden = true; $("key").hidden = false; $("labels").hidden = false; showWalk(); dirty = true;
 }
 function stepWalk(t) {
-  const w = state.walking, secs = Math.min(40, Math.max(14, w.total / 16)); w.f += Math.min(0.1, (t - w.last) / 1000) / secs; w.last = t;
+  const w = state.walking, secs = Math.min(40, Math.max(14, w.total / 16)); w.f += Math.max(0, Math.min(0.1, (t - w.last) / 1000)) / secs; w.last = t;   // a frame's clock can start just before the click's
   if (w.f >= 1) return stopWalk();
   const p = w.curve.getPointAt(w.f), q = w.curve.getPointAt(Math.min(1, w.f + 14 / w.total)); camera.position.copy(p); if (p.distanceTo(q) > 1) camera.lookAt(q.x, 2.4, q.z);
   const at = Math.min(w.ks.length - 1, Math.floor(w.f * w.ks.length)); let sun = 0; for (let i = 0; i <= at; i++) sun += shade.seg[w.ks[i]] * exposure[w.ks[i]];
@@ -279,6 +279,7 @@ $("copy").onclick = async () => {
   try { await navigator.clipboard.writeText(text); $("said").textContent = "Copied"; } catch { $("said").textContent = "Copying was blocked. Select the text instead."; }
 };
 $("save").onclick = async () => {
+  $("said").textContent = "";
   const css = "body{font:16px/1.45 Arial,sans-serif;color:#10204a;max-width:760px;margin:40px auto;padding:0 20px}img{width:100%}.nums{display:flex;gap:30px;margin:18px 0}.nums b{display:block;font-size:32px}table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:5px 8px 5px 0;border-bottom:1px solid #cfd6e6}.note{font-size:13px}";
   const html = `<!DOCTYPE html><meta charset="utf-8"><title>Trees to plant first around P.S. 109</title><style>${css}</style>${$("paper").innerHTML}`, filename = "shade-debt-proposal.html", data = new Blob([html], { type: "text/html" });
   try {
