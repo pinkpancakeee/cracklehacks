@@ -148,7 +148,7 @@ function plant(n, animate = true) {
   state.planted = list; state.plantedFor = { hour: h, date: state.date };
   newTrees = forest(list, ["#1fb24a", "#35c25b", "#17a04a"]);
   const sun = sunFor(), none = shade.score(shade.exposure(sun, HORIZON)).hours, ours = none - shade.score(shade.exposure(sun, HORIZON, list)).hours, luck = none - randomHours(shade, list.length, sun, HORIZON);
-  $("versus").hidden = false; $("versus").textContent = `These ${list.length} spots give walkers ${(ours / luck).toFixed(1)} times the shade of ${list.length} empty spots picked at random along the same walks.`;
+  $("versus").hidden = false; $("versus").textContent = `These give walkers ${(ours / luck).toFixed(1)} times the shade of ${list.length} trees planted in random empty spots along the same walks.`;
   $("plant").textContent = `Replant ${state.count} trees`; $("proposal").disabled = false; $("proposalNote").textContent = `A one-page case for these ${list.length} spots, ready to send.`;
   pick(list[0], false);
   if (animate && !still) { state.years = 0; $("years").value = 0; update(); grow(); } else { state.years = HORIZON; $("years").value = HORIZON; update(); }
