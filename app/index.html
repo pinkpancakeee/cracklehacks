@@ -3,17 +3,19 @@
 <head>
 <meta charset="utf-8">
 <title>Shade Debt</title>
-<meta name="claude:search" content="Shade Debt is a 3D shadow map of the streets around P.S. 109 in East Flatbush, Brooklyn. Drag the sun through a summer day, see which walks to school are in full sun, plant trees in empty spots from city records, and jump 20 years ahead to watch them grow. Includes a planting proposal and a source-linked reason for every tree. Bright daytime city model with red and blue sidewalks.">
+<meta name="claude:search" content="Shade Debt is a 3D shadow map of New York City streets. Pick a school, library or address, drag the sun through a summer day, and see which walks are in full sun. Plant trees in empty spots from city records, jump 20 years ahead, and walk the route at street level. Includes a planting proposal and a source-linked reason for every tree. Bright daytime city model with red and blue sidewalks.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800;900&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main>
-  <section id="stage" aria-label="3D map of the streets around the school">
+  <section id="stage" aria-label="3D map of the streets around the place you chose">
     <canvas id="view"></canvas>
     <div id="labels"></div>
-    <p id="loading">Loading 5,820 buildings and 1,825 trees…</p>
+    <p id="loading">Loading the map…</p>
+    <div id="busy" role="status" hidden><p id="busyText"></p></div>
+    <p id="toast" role="alert" hidden></p>
     <div id="key"><span class="hot"></span>Full sun <span class="cool"></span>Shade <small>Wider lines carry more walkers</small></div>
     <div id="hud" hidden>
       <div><b id="hudState">In full sun</b><span id="hudTime"></span></div>
@@ -28,7 +30,7 @@
   </section>
 
   <aside>
-    <header><h1>Shade Debt</h1><p>P.S. 109, East Flatbush, Brooklyn</p></header>
+    <header><h1>Shade Debt</h1><p><b id="placeName">New York City</b><span id="placeWhere"></span></p><button id="change">Choose another place</button></header>
 
     <section id="finding">
       <p class="big"><strong id="share">–</strong> <span id="shareText">of the walk home is in full sun</span></p>
@@ -41,6 +43,7 @@
       <p>Each one goes in a spot the city already lists as empty. The app picks the spots that shade the most walkers at the time you set.</p>
       <div class="seg" id="counts" role="group" aria-label="How many trees"><button data-n="10">10</button><button data-n="25" aria-pressed="true">25</button><button data-n="50">50</button></div>
       <button id="plant" class="main">Plant 25 trees</button>
+      <button id="unplant" hidden>Remove all planted trees</button>
       <p class="note" id="versus" hidden></p>
     </section>
 
@@ -54,12 +57,13 @@
       <h2>One walk home</h2>
       <p id="walkText"></p>
       <button id="walk">Walk it at street level</button>
-      <p class="note">Click any house on the map to see its walk.</p>
+      <p class="note">Click any house to see its walk. Drag the green pin to measure walks to somewhere else.</p>
     </section>
 
     <section id="why" hidden>
       <h2 id="whyTitle"></h2>
       <p id="whyLead"></p>
+      <button id="unplantOne">Remove this tree</button>
       <ul id="facts"></ul>
       <label for="whyNot">Why not another tree here?</label>
       <select id="whyNot"></select>
@@ -75,12 +79,21 @@
     <details>
       <summary>How it works, and what is a guess</summary>
       <p><b>From the city's records:</b> building outlines and heights, every living street tree with its species and trunk size, and the empty planting spots.</p>
-      <p><b>Calculated:</b> the sun's position, every building and tree shadow on the sidewalk, and the shortest sidewalk route from each home to the school.</p>
+      <p><b>Calculated:</b> the sun's position, every building and tree shadow on the sidewalk, and the shortest sidewalk route from each home to the place you chose.</p>
       <p><b>Estimated:</b> tree height and crown width come from USDA equations measured on Queens street trees. A leafy crown is assumed to block 80% of the sun. Every planted tree is assumed to survive.</p>
-      <p><b>Not known:</b> how many children walk, or from which homes. We count one walk for every home within 600 metres. Overhead wires, driveways and buried pipes are not checked, so a Parks forester has to confirm each spot. The ground is treated as flat.</p>
+      <p><b>Not known:</b> how many people walk, or from which homes. We count one walk for every home within 600 metres. Overhead wires, driveways and buried pipes are not checked, so a Parks forester has to confirm each spot. The ground is treated as flat.</p>
     </details>
   </aside>
 </main>
+
+<dialog id="places" aria-labelledby="placesTitle">
+  <div class="bar"><h2 id="placesTitle">Where are people walking to?</h2><button id="closePlaces">Close</button></div>
+  <div class="pick">
+    <div><canvas id="city" aria-hidden="true"></canvas><p id="dotName" class="note">Point at a dot to see its name.</p>
+      <p class="note">Each dot is a school or library. Blue is the least heat-vulnerable and red is the most, from the city's own index.</p></div>
+    <div><label for="find">School, library, neighborhood or zip</label><input id="find" type="search" autocomplete="off" placeholder="Try Harlem, 11212 or P.S. 9"><p id="reach" class="note"></p><p id="foundNote"></p><ul id="found"></ul></div>
+  </div>
+</dialog>
 
 <dialog id="sheet" aria-labelledby="sheetTitle">
   <div class="bar"><button id="save">Download</button><button id="copy">Copy text</button><button id="close">Close</button><span id="said" role="status"></span></div>

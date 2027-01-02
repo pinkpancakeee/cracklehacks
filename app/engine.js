@@ -2,6 +2,8 @@
 // No drawing code here, so the same file runs in the browser and in the tests.
 // Metres, x = east, y = north, z = up. Angles in radians, azimuth clockwise from north.
 
+import { streetKey, HOME_RADIUS, REACH } from "./city.js";
+
 const RAD = Math.PI / 180;
 export const EYE = 1.2;          // height of the point being shaded: a child's chest
 export const THROUGH = 0.2;      // share of sun that gets through a leafy crown (EPA: 10 to 30%)
@@ -96,9 +98,9 @@ class Grid {
 }
 
 export class Shade {
-  constructor(scene) {
+  constructor(scene, allometry) {
     this.scene = scene;
-    this.allo = new Allometry(scene.allometry);
+    this.allo = new Allometry(allometry);
     this.trees = scene.trees.map(([x, y, inch, s]) => ({ x: x / 10, y: y / 10, cm: inch * 2.54, key: scene.species[s][2], s }));
     this.nodes = scene.nodes.map(([x, y]) => [x / 10, y / 10]);
     this.edges = scene.edges.map(([a, b, cross, name, p], id) => {
@@ -108,8 +110,8 @@ export class Shade {
     });
     this.samplePoints();
     this.indexBuildings();
-    this.routes();
     this.blockCache = new Map();
+    this.setDestination(0, 0, scene.area.kind === "area" ? "" : scene.area.address);
   }
 
   samplePoints() {
@@ -125,41 +127,34 @@ export class Shade {
   }
 
   indexBuildings() {
-    const g = this.bgrid = new Grid(12); this.hmax = 0;
-    this.walls = [];
+    const C = this.cell = 12, g = this.bgrid = new Map(); this.hmax = 0; this.walls = [];
     for (const [h, , p] of this.scene.buildings) {
       const H = h / 10; this.hmax = Math.max(this.hmax, H);
       for (let i = 0; i < p.length; i += 2) {
         const j = (i + 2) % p.length, w = [p[i] / 10, p[i + 1] / 10, p[j] / 10, p[j + 1] / 10, H], id = this.walls.push(w) - 1;
-        const n = Math.ceil(Math.hypot(w[2] - w[0], w[3] - w[1]) / 3), seen = new Set();
-        for (let k = 0; k <= n; k++) {             // file the wall under every cell it touches, and its neighbours
-          const cx = Math.floor((w[0] + (w[2] - w[0]) * k / n) / 12), cy = Math.floor((w[1] + (w[3] - w[1]) * k / n) / 12);
-          const key = g.key(cx, cy);
-          if (!seen.has(key)) { seen.add(key); g.add(cx * 12 + 6, cy * 12 + 6, id); }
+        const x0 = Math.floor(Math.min(w[0], w[2]) / C), x1 = Math.floor(Math.max(w[0], w[2]) / C), y0 = Math.floor(Math.min(w[1], w[3]) / C), y1 = Math.floor(Math.max(w[1], w[3]) / C);
+        for (let a = x0; a <= x1; a++) for (let b = y0; b <= y1; b++) {   // every cell the wall could touch, with the tallest wall in it
+          const k = a * 100003 + b, c = g.get(k) || g.set(k, { top: 0, ids: [] }).get(k); c.ids.push(id); c.top = Math.max(c.top, H);
         }
       }
     }
-    this.mark = new Int32Array(this.walls.length); this.tick = 0;
   }
 
-  /** Is the sun blocked by a building at (x, y)? Walks the grid toward the sun. */
+  /** Is the sun blocked by a building at (x, y)? Steps cell by cell toward the sun, skipping cells too low to matter. */
   blocked(x, y, sx, sy, tan) {
-    const g = this.bgrid, reach = (this.hmax - EYE) / tan, t = ++this.tick;
-    let pi = NaN, pj = NaN;
-    for (let d = 0; d <= reach + 12; d += 4) {
-      const i = Math.floor((x + sx * d) / 12), j = Math.floor((y + sy * d) / 12);
-      if (i === pi && j === pj) continue;
-      pi = i; pj = j;
-      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
-        const cell = g.get(i + a, j + b); if (!cell) continue;
-        for (const id of cell) {
-          if (this.mark[id] === t) continue; this.mark[id] = t;
-          const [x1, y1, x2, y2, H] = this.walls[id], ex = x2 - x1, ey = y2 - y1, det = ex * sy - ey * sx;
-          if (Math.abs(det) < 1e-9) continue;
-          const qx = x1 - x, qy = y1 - y, dist = (ex * qy - ey * qx) / det, u = (sx * qy - sy * qx) / det;
-          if (dist > 0 && u >= 0 && u <= 1 && H > EYE + dist * tan) return true;
-        }
+    const C = this.cell, reach = (this.hmax - EYE) / tan;
+    let i = Math.floor(x / C), j = Math.floor(y / C), d = 0;
+    const di = Math.sign(sx), dj = Math.sign(sy), tx = di ? C / Math.abs(sx) : Infinity, ty = dj ? C / Math.abs(sy) : Infinity;
+    let nx = di ? ((i + (di > 0)) * C - x) / sx : Infinity, ny = dj ? ((j + (dj > 0)) * C - y) / sy : Infinity;
+    while (d <= reach) {
+      const cell = this.bgrid.get(i * 100003 + j);
+      if (cell && cell.top > EYE + d * tan) for (const id of cell.ids) {
+        const [x1, y1, x2, y2, H] = this.walls[id], ex = x2 - x1, ey = y2 - y1, det = ex * sy - ey * sx;
+        if (Math.abs(det) < 1e-9) continue;
+        const qx = x1 - x, qy = y1 - y, dist = (ex * qy - ey * qx) / det, u = (sx * qy - sy * qx) / det;
+        if (dist > 0 && u >= 0 && u <= 1 && H > EYE + dist * tan) return true;
       }
+      if (nx < ny) { d = nx; nx += tx; i += di; } else { d = ny; ny += ty; j += dj; }
     }
     return false;
   }
@@ -207,19 +202,31 @@ export class Shade {
   }
 
   // ---------- who walks where ----------
-  routes() {
+  /** Point every walk at (x, y). If a street is given, the entrance is on that street. */
+  setDestination(x, y, address = "") {
+    this.dest = { x, y };
+    this.radius = Math.max(150, Math.min(HOME_RADIUS, REACH - Math.hypot(x, y)));     // homes further out than the map reaches are not counted
     const S = this.scene, adj = this.nodes.map(() => []);
     for (const e of this.edges) { adj[e.a].push([e.b, e]); adj[e.b].push([e.a, e]); }
-    const snap = (x, y, ok) => {
-      let best = { d: Infinity };
-      for (const e of this.edges) if (!e.cross && ok(e)) for (let i = 0; i < e.n; i++) {
-        const k = e.first + i, d = Math.hypot(this.X[k] - x, this.Y[k] - y);
-        if (d < best.d) best = { d, e, i };
+    const edgeOf = this.edgeOf ||= (() => { const a = new Int32Array(this.N); for (const e of this.edges) a.fill(e.id, e.first, e.first + e.n); return a; })();
+    const snap = (x, y, ok = () => true, far = 60) => {            // nearest sidewalk point
+      let best = { d: far }; const ci = Math.floor(x / 10), cj = Math.floor(y / 10);
+      for (let R = 0; R * 10 - 10 <= best.d; R++) for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) {
+        if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== R) continue;
+        for (const k of this.pgrid.get(i, j) || []) {
+          const e = this.edges[edgeOf[k]]; if (e.cross || !ok(e)) continue;
+          const d = Math.hypot(this.X[k] - x, this.Y[k] - y); if (d < best.d) best = { d, e, i: k - e.first };
+        }
       }
       return best;
     };
-    const street = S.area.street.replace(/\s+/g, " ");
-    const gate = this.gate = snap(0, 0, e => e.name === street);
+    const street = address && streetKey(address);
+    let gate = street ? snap(x, y, e => streetKey(e.name) === street, 150) : {};
+    if (!gate.e) gate = snap(x, y, undefined, 200);
+    this.gate = gate; this.weight = new Float32Array(this.N); this.homes = []; this.units = 0;
+    this.seg = new Float32Array(this.N);
+    for (const e of this.edges) for (let i = 0; i < e.n; i++) this.seg[e.first + i] = e.len / e.n;
+    if (!gate.e) return;                                            // in the water, or deep inside a park
     const dist = new Float64Array(this.nodes.length).fill(Infinity), via = new Array(this.nodes.length), done = new Set();
     const frac = (gate.i + 0.5) / gate.e.n;
     dist[gate.e.a] = gate.e.len * frac; dist[gate.e.b] = gate.e.len * (1 - frac);
@@ -228,10 +235,9 @@ export class Shade {
       if (n < 0) break; done.add(n);
       for (const [m, e] of adj[n]) { const d = dist[n] + e.len + (e.cross ? 8 : 0); if (d < dist[m]) { dist[m] = d; via[m] = e; } }   // small cost for crossing
     }
-    this.weight = new Float32Array(this.N);
-    this.homes = [];
     for (const [hx, hy, units, addr] of S.homes) {
-      const s = snap(hx / 10, hy / 10, () => true); if (s.d > 60) continue;
+      if (Math.hypot(hx / 10 - x, hy / 10 - y) > this.radius || (hx / 10 === x && hy / 10 === y)) continue;
+      const s = snap(hx / 10, hy / 10); if (!s.e) continue;
       const { e, i } = s, f = (i + 0.5) / e.n, pts = [];
       if (e === gate.e) { const st = Math.sign(gate.i - i) || 1; for (let k = i; k !== gate.i + st; k += st) pts.push(e.first + k); }
       else {
@@ -245,8 +251,6 @@ export class Shade {
       for (const k of pts) this.weight[k] += units;
       this.homes.push({ x: hx / 10, y: hy / 10, units, addr, pts });
     }
-    this.seg = new Float32Array(this.N);
-    for (const e of this.edges) for (let i = 0; i < e.n; i++) this.seg[e.first + i] = e.len / e.n;
     this.units = this.homes.reduce((a, h) => a + h.units, 0);
   }
 
@@ -254,7 +258,7 @@ export class Shade {
   score(exp) {
     let sun = 0, all = 0;
     for (let i = 0; i < this.N; i++) { const w = this.weight[i] * this.seg[i]; all += w; sun += w * exp[i]; }
-    return { share: sun / all, hours: sun / SPEED / 3600, minutesEach: sun / SPEED / 60 / this.units };
+    return { share: all ? sun / all : 0, hours: sun / SPEED / 3600, minutesEach: sun / SPEED / 60 / this.units };
   }
   walk(home, exp) {
     let sun = 0, len = 0;
@@ -300,7 +304,7 @@ export class Shade {
       covered(site, p.key).forEach((a, q) => { for (const k of a) state[q].exp[k] *= THROUGH; });
       used.add(site.i); mix[p.key] = (mix[p.key] || 0) + 1; full[p.key]++;
       for (const o of sites) if (Math.hypot(o.x - site.x, o.y - site.y) < minGap) used.add(o.i);
-      const passing = Math.max(0, ...covered(site, p.key).flat().map(k => this.weight[k]));
+      const passing = covered(site, p.key).flat().reduce((m, k) => Math.max(m, this.weight[k]), 0);
       chosen.push({ x: site.x, y: site.y, cm: PLANT_CM, key: p.key, site: site.s, palette: p, savedMinutes: gain / SPEED / 60, homes: passing, crown: crowns[p.key] });
     }
     return chosen;

@@ -2,9 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { Shade, Allometry, PALETTE, sunAt, edt, EYE, THROUGH, PLANT_CM, randomHours } from "../app/engine.js";
+import { Why, speciesNode } from "../app/why.js";
 
 const read = f => JSON.parse(fs.readFileSync(new URL("../app/data/" + f, import.meta.url)));
-const scene = read("scene.json"), shade = new Shade(scene), { lat, lon } = scene.area, deg = 180 / Math.PI;
+const scene = read("areas/sK109.json"), allometry = read("allometry.json"), shade = new Shade(scene, allometry), { lat, lon } = scene.area, deg = 180 / Math.PI;
 const sun = sunAt(edt(6, 15, 15), lat, lon);
 
 test("the sun is where the geometry says it must be", () => {
@@ -38,7 +39,7 @@ test("the fast shadows agree with a slow check of every wall and tree", () => {
 });
 
 test("trees only ever grow, and stay a sensible size", () => {
-  const a = new Allometry(scene.allometry);
+  const a = new Allometry(allometry);
   for (const p of PALETTE) { let last = 0; for (let y = 0; y <= 40; y += 5) { const c = a.crown(p.key, a.grow(p.key, PLANT_CM, y)); assert.ok(c.r >= last && c.top > c.base && c.top < 30 && c.r < 12); last = c.r; } }
 });
 
@@ -60,9 +61,22 @@ test("no species we add goes past 10% of local trees", () => {
   assert.ok(!list.some(t => t.key === "PLAC"), "London planetree is already over the limit");
 });
 
-test("every spot and species has a sourced answer in the Graphify graph", () => {
-  const g = read("graph.json"), from = new Set(g.links.map(l => l.source));
-  for (const s of scene.spaces) assert.ok(from.has("space_" + s.id));
-  for (const p of PALETTE) assert.ok(from.has("sp_" + p.latin.toLowerCase().replace(/\W+/g, "_")), p.latin);
-  for (const l of g.links) assert.ok(l.fact && l.source_url.startsWith("https://") && ["EXTRACTED", "INFERRED"].includes(l.confidence));
+test("every ready-made place opens, and its destination can be moved", () => {
+  const places = read("places.json"), ready = places.filter(p => p.ready); assert.equal(ready.length, 30);
+  for (const b of ["Manhattan", "Bronx", "Brooklyn", "Queens", "Staten Island"]) assert.equal(ready.filter(p => p.borough === b).length, 6);
+  for (const p of places) assert.ok(p.name && p.lat > 40.4 && p.lat < 41 && p.lon > -74.3 && p.lon < -73.6, p.id);
+  for (const p of ready) {
+    const s = new Shade(read(`areas/${p.id}.json`), allometry), share = s.score(s.exposure(sun)).share; assert.ok(s.units > 0 && share > 0.1 && share < 0.95, p.name);
+    const first = s.homes[0].addr, n = s.units; s.setDestination(120, 60, ""); assert.ok(s.units > 0, p.name); s.setDestination(0, 0, s.scene.area.address); assert.equal(s.units, n); assert.equal(s.homes[0].addr, first);
+  }
+});
+
+test("every planted tree and species has a sourced answer in the Graphify graph", () => {
+  const why = new Why(read("graph.json")); why.join(shade);
+  for (const t of shade.plant(50, { suns: [sun], years: 20, palette: PALETTE })) {
+    const facts = why.forTree(t); assert.ok(facts.some(l => l.relation === "recorded_as" && l.fact.includes(t.site.id)));
+    for (const l of facts) assert.ok(l.fact && l.source_url.startsWith("https://") && ["EXTRACTED", "INFERRED"].includes(l.confidence));
+  }
+  for (const p of PALETTE) assert.ok(why.forSpecies(speciesNode(p.latin)).links.length, p.latin);
+  assert.equal(why.forSpecies(speciesNode("Pyrus calleryana")).allowed, false);
 });

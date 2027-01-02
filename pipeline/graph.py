@@ -1,24 +1,27 @@
-"""Build the knowledge graph behind "why this tree, here?" with Graphify.
+"""Build the citywide knowledge graph behind "why this tree, here?" with Graphify.
 
-Every planting spot, species, rule and source becomes a node. Each edge carries a plain sentence, a link
-to where it came from, and Graphify's confidence tag: EXTRACTED (read from the source) or INFERRED (worked out by us).
+Schools, libraries, zip codes, heat ratings, species, planting rules and their sources become nodes. Each edge carries a
+plain sentence, a link to where it came from, and Graphify's confidence tag: EXTRACTED (read from the source) or INFERRED
+(worked out by us). When someone opens a place, app/why.js joins that area's empty spots and tree counts onto this graph.
 
     pip install graphifyy
     python pipeline/graph.py      # writes app/data/graph.json and docs/graph.html
 """
 import json, pathlib, re
-from collections import Counter
 from graphify.build import build_from_json
 from graphify.cluster import cluster
 from graphify.export import to_json, to_html
 from graphify.validate import validate_extraction
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-scene = json.loads((ROOT / "app/data/scene.json").read_text())
+places = json.loads((ROOT / "app/data/places.json").read_text())
+allometry = json.loads((ROOT / "app/data/allometry.json").read_text())
 OPEN = "https://data.cityofnewyork.us/d/"
 SRC = {
     "spaces": ("NYC Parks planting spaces", OPEN + "82zj-84is"),
-    "trees": ("NYC Parks tree points", OPEN + "hn5i-inap"),
+    "heat": ("NYC Heat Vulnerability Index", OPEN + "4mhf-duep"),
+    "schools": ("NYC school locations, 2019-20", OPEN + "a3nt-yts4"),
+    "libraries": ("NYC library locations", OPEN + "feuq-due4"),
     "standards": ("NYC Parks tree planting standards 2026", "https://www.nycgovparks.org/pagefiles/217/NYCP26245-Tree-Planting-Standards-04__6a63c0684bc8e.pdf"),
     "utd": ("USDA Urban Tree Database", "https://doi.org/10.2737/RDS-2016-0005"),
     "cycle": ("NYC 311: street tree planting", "https://portal.311.nyc.gov/article/?kanumber=KA-01895"),
@@ -42,8 +45,7 @@ def edge(a, b, relation, fact, src, sure=True):
 
 for k, (label, _) in SRC.items():
     node("src_" + k, label, "source", k)
-node("program", "Plant every viable spot by the end of 2027", "program", "priority")
-node("neighborhood", "East Flatbush", "place", "priority")
+node("program", "Most heat-vulnerable neighborhoods first", "program", "priority")
 node("no_requests", "No tree requests from residents", "program", "cycle")
 node("rule_diversity", "No species over 10% of local trees", "rule", "diversity")
 node("rule_list", "Parks approved species list", "rule", "standards")
@@ -51,40 +53,36 @@ node("rule_spacing", "20 to 30 ft between trees", "rule", "standards")
 node("rule_site", "Forester site check", "rule", "standards")
 node("empty", "Recorded as an empty planting space", "fact", "spaces")
 node("shade", "Crown blocks 70 to 90% of summer sun", "fact", "epa")
-edge("neighborhood", "program", "named_in", "East Flatbush is one of the heat-vulnerable areas the city has funded for a tree in every viable spot by the end of 2027.", "priority")
 edge("no_requests", "program", "explains", "Parks no longer takes requests for single street trees, so evidence about order and location is what residents can offer.", "cycle")
 edge("rule_site", "rule_spacing", "checks", "A forester still has to check stop signs (30 ft), streetlights (25 ft), corners (40 ft), driveways (7 ft) and buried pipes.", "standards")
 edge("rule_diversity", "src_diversity", "stated_in", "No more than 10% of one species, so one pest cannot take out a whole street.", "diversity")
 edge("rule_list", "src_standards", "stated_in", "Parks chooses the species, from its approved list.", "standards")
 
-total = len(scene["trees"])
-count = Counter()
-for t in scene["trees"]:
-    latin = scene["species"][t[3]][0]
-    for s in [*APPROVED, *NOT_LISTED]:
-        if latin.startswith(s.replace(" var. inermis", "")):
-            count[s] += 1
-equations = {v["latin"] for v in scene["allometry"]["species"].values()}
+equations = {v["latin"] for v in allometry["species"].values()}
 for latin, common in {**APPROVED, **NOT_LISTED}.items():
-    i, n = "sp_" + re.sub(r"\W+", "_", latin.lower()), count[latin]
+    i = "sp_" + re.sub(r"\W+", "_", latin.lower())
     node(i, common, "species", "standards")
     if latin in APPROVED:
         edge(i, "rule_list", "approved_by", f"{common} ({latin}) is on the Parks approved list.", "standards")
     else:
         edge(i, "rule_list", "not_approved_by", f"{common} ({latin}) is not on the Parks 2026 approved list.", "standards")
-    over = n / total > 0.1
-    edge(i, "rule_diversity", "breaks" if over else "meets",
-         f"{common} is {n / total:.0%} of the {total:,} living trees here" + (", already past the 10% limit." if over else ", so there is room for more."), "trees", sure=False)
     assert latin.replace(" var. inermis", "") in equations
     edge(i, "src_utd", "sized_by", f"{common} growth was measured on street trees in Queens, so its future size is based on real trees.", "utd")
     edge(i, "shade", "gives", "A leafy crown lets through only 10 to 30% of the sun. We use 20%.", "epa")
-for s in scene["spaces"]:
-    i = f"space_{s['id']}"
-    node(i, f"{s['addr']} (space {s['id']})", "space", "spaces")
-    when = f", last updated {s['updated']}" if s["updated"] else ""
-    edge(i, "empty", "recorded_as", f"The city lists this exact spot as an empty street planting space (record {s['id']}{when}).", "spaces")
-    edge(i, "rule_spacing", "meets", "No living tree is recorded within 20 ft.", "trees", sure=False)
-    edge(i, "neighborhood", "located_in", f"It sits in community board {s['cb'] % 100}, Brooklyn.", "spaces")
+WHEN = {5: "the city's money for a tree in every viable spot by the end of 2027 is aimed at areas like this.", 4: "this area should come early in the city's planting order.",
+        3: "this area sits in the middle of the city's planting order.", 2: "this area may wait longer for the city's planting crews.", 1: "this area may wait longest for the city's planting crews."}
+for h, when in WHEN.items():
+    node(f"heat_{h}", f"Heat vulnerability {h} of 5", "heat", "heat")
+    edge(f"heat_{h}", "program", "ranked_for", f"Parks plants the most heat-vulnerable neighborhoods first, so {when}", "priority", sure=False)
+for z, h in sorted({(p["zip"], p["heat"]) for p in places if p["zip"]}):
+    node("zip_" + z, "Zip code " + z, "zip", "heat")
+    if h:
+        edge("zip_" + z, f"heat_{h}", "rated", f"The city rates zip code {z} {h} out of 5 for heat vulnerability, where 5 is the worst.", "heat")
+for p in places:
+    src = "schools" if p["kind"] == "school" else "libraries"
+    node("place_" + p["id"], p["name"], p["kind"], src)
+    if p["zip"]:
+        edge("place_" + p["id"], "zip_" + p["zip"], "located_in", f"{p['name']} is at {p['address']}, zip code {p['zip']}.", src)
 
 data = {"nodes": list(nodes.values()), "edges": edges}
 assert not (errs := validate_extraction(data)), errs[:3]
@@ -92,5 +90,10 @@ G = build_from_json(data, directed=True, dedup=False)
 groups = cluster(G)
 to_json(G, groups, str(ROOT / "app/data/graph.json"), force=True)
 (ROOT / "docs").mkdir(exist_ok=True)
+graph_file = ROOT / "app/data/graph.json"       # keep only what the app reads, so it loads quickly
+g = json.loads(graph_file.read_text())
+g["nodes"] = [{k: n[k] for k in ("id", "label", "kind", "community", "source_file", "source_url") if k in n} for n in g["nodes"]]
+g["links"] = [{k: l[k] for k in ("source", "target", "relation", "fact", "confidence", "source_file", "source_url")} for l in g["links"]]
+graph_file.write_text(json.dumps(g, separators=(",", ":")))
 to_html(G, groups, str(ROOT / "docs/graph.html"))
-print(G.number_of_nodes(), "nodes", G.number_of_edges(), "edges", len(groups), "groups;", {k: f"{v/total:.0%}" for k, v in count.items()})
+print(G.number_of_nodes(), "nodes", G.number_of_edges(), "edges", len(groups), "groups;",graph_file.stat().st_size // 1000, "KB")
